@@ -1,0 +1,10 @@
+# Wan 2.2 需要最新版 diffusers，从源码安装
+git+https://github.com/huggingface/diffusers
+transformers
+accelerate
+gradio
+imageio
+imageio-ffmpeg
+sentencepiece
+# torch：Colab / Kaggle 自带；自己装的机器需要它（默认装带 CUDA 的版本）
+torch
