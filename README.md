@@ -34,8 +34,8 @@
 ### 方法三：自己的电脑（有 NVIDIA 显卡）
 
 ```bash
-git clone https://github.com/w992789684-prog/open-video-generator.git
-cd open-video-generator
+git clone https://github.com/w992789684-prog/wan2-2-colab-video.git
+cd wan2-2-colab-video
 pip install -r requirements.txt
 python app.py
 ```
