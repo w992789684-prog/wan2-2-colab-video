@@ -18,8 +18,9 @@ import time
 
 import gradio as gr
 import torch
-from diffusers import AutoencoderKLWan, WanPipeline
+from diffusers import AutoencoderKLWan, PipelineQuantizationConfig, TorchAoConfig, WanPipeline
 from diffusers.utils import export_to_video
+from torchao.quantization import Float8WeightOnlyConfig, Int4WeightOnlyConfig
 
 MODEL_ID = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 
@@ -38,18 +39,28 @@ NEGATIVE_DEFAULT = (
 
 
 def load_pipeline():
-    """加载模型。第一次运行要从 Hugging Face 下载约 20GB，请耐心等几分钟。"""
+    """加载模型。第一次运行要从 Hugging Face 下载约 34GB，请耐心等几分钟。
+
+    轻量版：用 torchao 量化加载（主模型 FP8、文本编码器 INT4），内存占用约 11GB，
+    免费 Colab（12.7GB 内存）也能跑；画质比原版略低一点。
+    """
     if not torch.cuda.is_available():
         raise SystemExit("没有找到 GPU。请在有 NVIDIA 显卡的机器上运行，"
                          "或在 Colab / Kaggle 里把运行时类型改成 GPU 再运行。")
-    print("正在加载 VAE ...")
-    vae = AutoencoderKLWan.from_pretrained(MODEL_ID, subfolder="vae", torch_dtype=torch.float32)
-    print("正在加载主模型 ...")
+    print("正在加载 VAE（float16，省内存）...")
+    vae = AutoencoderKLWan.from_pretrained(MODEL_ID, subfolder="vae", dtype=torch.float16)
+    print("正在加载主模型（FP8/INT4 量化）...")
     # 精度自适应：T4（算力 7.5）没有 bf16 硬件加速，用 float16；L4/A100/H100 等用 bfloat16
     major, _ = torch.cuda.get_device_capability()
     dtype = torch.bfloat16 if major >= 8 else torch.float16
     print("GPU：", torch.cuda.get_device_name(0), "，精度：", dtype)
-    pipe = WanPipeline.from_pretrained(MODEL_ID, vae=vae, torch_dtype=dtype)
+    quant_config = PipelineQuantizationConfig(
+        quant_mapping={
+            "transformer": TorchAoConfig(Float8WeightOnlyConfig()),
+            "text_encoder": TorchAoConfig(Int4WeightOnlyConfig(group_size=128)),
+        }
+    )
+    pipe = WanPipeline.from_pretrained(MODEL_ID, vae=vae, quantization_config=quant_config, dtype=dtype)
     # 16GB 显存（如免费 T4）也能跑：不用的部分放到内存里
     pipe.enable_model_cpu_offload()
     try:

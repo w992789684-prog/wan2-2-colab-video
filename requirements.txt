@@ -6,5 +6,7 @@ gradio
 imageio
 imageio-ffmpeg
 sentencepiece
+# 量化加载用（torchao），让免费 Colab 的 12.7GB 内存也能跑
+torchao
 # torch：Colab / Kaggle 自带；自己装的机器需要它（默认装带 CUDA 的版本）
 torch
